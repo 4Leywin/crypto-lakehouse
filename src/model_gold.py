@@ -11,6 +11,7 @@ SILVER_GLOB = os.path.join("data", "silver", "**", "*.parquet").replace("\\", "/
 GOLD_DIR = os.path.join("data", "gold")
 DB_PATH = os.path.join(GOLD_DIR, "analytics.duckdb")
 SNAPSHOT_PARQUET = os.path.join(GOLD_DIR, "gold_market_snapshot.parquet").replace("\\", "/")
+HISTORY_PARQUET = os.path.join(GOLD_DIR, "gold_price_history.parquet").replace("\\", "/")
 
 
 def build_gold_layer() -> None:
@@ -61,6 +62,8 @@ def build_gold_layer() -> None:
             price_usd,
             market_cap_usd,
             total_volume_usd,
+            high_24h_usd,
+            low_24h_usd,
             price_change_pct_24h,
             -- Diferencia absoluta entre máximo y mínimo de las últimas 24h
             ROUND(high_24h_usd - low_24h_usd, 4) AS spread_24h_usd,
@@ -85,14 +88,39 @@ def build_gold_layer() -> None:
     """)
     logging.info("Tabla 'gold_market_snapshot' materializada en DuckDB.")
 
-    # 3. Exportar la tabla Gold a un Parquet único y liviano para consumo de BI/Streamlit
+    # 3. Tabla Gold: Series de tiempo históricas de precios
+    con.execute("""
+        CREATE OR REPLACE TABLE gold_price_history AS
+        SELECT
+            coin_id,
+            symbol,
+            name,
+            CAST(api_last_updated AS TIMESTAMP) AS snapshot_time,
+            price_usd,
+            market_cap_usd,
+            total_volume_usd
+        FROM v_silver_markets
+        WHERE price_usd IS NOT NULL
+        ORDER BY coin_id, snapshot_time;
+    """)
+    history_count = con.execute("SELECT COUNT(*) FROM gold_price_history;").fetchone()[0]
+    logging.info(f"Tabla 'gold_price_history' materializada en DuckDB ({history_count} filas).")
+
+    # 4. Exportar la tabla Gold a un Parquet único y liviano para consumo de BI/Streamlit
     con.execute(f"""
         COPY gold_market_snapshot
         TO '{SNAPSHOT_PARQUET}' (FORMAT PARQUET, COMPRESSION 'SNAPPY');
     """)
     logging.info(f"Snapshot Gold exportado en '{SNAPSHOT_PARQUET}'.")
 
-    # 4. Mostrar resultado en consola
+    # 5. Exportar el historial de precios a Parquet
+    con.execute(f"""
+        COPY gold_price_history
+        TO '{HISTORY_PARQUET}' (FORMAT PARQUET, COMPRESSION 'SNAPPY');
+    """)
+    logging.info(f"Historial de precios exportado en '{HISTORY_PARQUET}'.")
+
+    # 6. Mostrar resultado en consola
     preview_df = con.execute("""
         SELECT
             symbol,

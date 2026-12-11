@@ -1,0 +1,25 @@
+# Configuración opcional del Crypto Lakehouse (settings.yaml)
+# Se carga automáticamente si existe en la raíz del proyecto.
+
+api:
+  base_url: "https://api.coingecko.com/api/v3"
+  vs_currency: usd
+
+coins:
+  - bitcoin
+  - ethereum
+  - solana
+  - cardano
+  - polkadot
+
+historical_days: 30
+
+quality:
+  max_null_pct: 0.05
+  min_price: 0.0
+  max_price_change_pct: 50.0
+
+paths:
+  bronze: data/bronze
+  silver: data/silver
+  gold: data/gold

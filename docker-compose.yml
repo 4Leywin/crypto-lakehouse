@@ -1,0 +1,34 @@
+version: "3.8"
+
+services:
+  lakehouse-pipeline:
+    build: .
+    container_name: crypto-lakehouse-pipeline
+    env_file: .env
+    environment:
+      - CRYPTO_COINS=bitcoin,ethereum,solana,cardano,polkadot
+      - CRYPTO_VS_CURRENCY=usd
+      - CRYPTO_HISTORICAL_DAYS=30
+    volumes:
+      - ./data:/app/data
+    command: ["python", "-m", "src.cli", "pipeline"]
+
+  lakehouse-api:
+    build: .
+    container_name: crypto-lakehouse-api
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    command: ["python", "-m", "src.cli", "serve-api", "--host", "0.0.0.0", "--port", "8000"]
+
+  lakehouse-dashboard:
+    build: .
+    container_name: crypto-lakehouse-dashboard
+    env_file: .env
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+    command: ["streamlit", "run", "app.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
